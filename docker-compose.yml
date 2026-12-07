@@ -15,7 +15,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-postgres}
       POSTGRES_HOST_AUTH_METHOD: scram-sha-256
     ports:
-      - "127.0.0.1:${PGBIND_PORT:-5434}:5432"
+      - "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:${PGBIND_PORT:-5434}:5432"
     volumes:
       # ИСКЛЮЧЕНИЕ: точка монтирования задана официальным образом PostgreSQL 19.
       - postgres_data:/var/lib/postgresql
