@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+
+for firewall in iptables ip6tables; do
+    "$firewall" -w -S DOCKER-USER >/dev/null 2>&1 || "$firewall" -w -N DOCKER-USER
+    "$firewall" -w -C FORWARD -j DOCKER-USER 2>/dev/null || "$firewall" -w -I FORWARD 1 -j DOCKER-USER
+
+    for interface in $(
+        ip -o route show default | awk '{for (i=1;i<NF;i++) if ($i=="dev") print $(i+1)}'
+        ip -o -6 route show default | awk '{for (i=1;i<NF;i++) if ($i=="dev") print $(i+1)}'
+    ); do
+        if [ "$firewall" = iptables ]; then
+            # PostgreSQL may receive new connections only from these two sources.
+            for source in 48.102.163.216/32 2.27.206.173/32; do
+                "$firewall" -w -D DOCKER-USER -i "$interface" -s "$source" -p tcp --dport 5432 -m conntrack --ctorigdst 2.26.80.16 --ctorigdstport 5432 --ctstate NEW -j ACCEPT 2>/dev/null || true
+                "$firewall" -w -A DOCKER-USER -i "$interface" -s "$source" -p tcp --dport 5432 -m conntrack --ctorigdst 2.26.80.16 --ctorigdstport 5432 --ctstate NEW -j ACCEPT
+            done
+
+            # Permit external access to the published Portainer Agent port.
+            "$firewall" -w -D DOCKER-USER -i "$interface" -p tcp --dport 9001 -m conntrack --ctorigdstport 9001 --ctstate NEW -j ACCEPT 2>/dev/null || true
+            "$firewall" -w -A DOCKER-USER -i "$interface" -p tcp --dport 9001 -m conntrack --ctorigdstport 9001 --ctstate NEW -j ACCEPT
+        fi
+
+        # Drop other new external connections to published ports. Must be last.
+        "$firewall" -w -D DOCKER-USER -i "$interface" -m conntrack --ctstate NEW -j DROP 2>/dev/null || true
+        "$firewall" -w -A DOCKER-USER -i "$interface" -m conntrack --ctstate NEW -j DROP
+    done
+done
