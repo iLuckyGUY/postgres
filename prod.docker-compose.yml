@@ -1,0 +1,41 @@
+services:
+  postgres:
+    container_name: PostgreSQL
+    image: ${POSTGRES_IMAGE:-postgres:19.0-trixie}
+    restart: unless-stopped
+    stop_grace_period: 60s
+    mem_limit: ${POSTGRES_MEM_LIMIT:-512m}
+    cpus: ${POSTGRES_CPU_LIMIT:-1.0}
+    shm_size: ${POSTGRES_SHM_SIZE:-256mb}
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the stack environment}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    ports:
+      - "${POSTGRES_BIND_ADDRESS:-127.0.0.1}:${PGBIND_PORT:-5434}:5432"
+    volumes:
+      # ИСКЛЮЧЕНИЕ: точка монтирования задана официальным образом PostgreSQL 19.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  postgres_data:
+    name: postgres_data
+
+networks:
+  default:
+    name: ${POSTGRES_NETWORK:-cloudweb-net}
+    external: ${POSTGRES_NETWORK_EXTERNAL:-true}

@@ -37,5 +37,5 @@ volumes:
 
 networks:
   default:
-    name: ${POSTGRES_NETWORK:-postgres-net}
-    external: ${POSTGRES_NETWORK_EXTERNAL:-false}
+    name: ${POSTGRES_NETWORK:-cloudweb-net}
+    external: ${POSTGRES_NETWORK_EXTERNAL:-true}
